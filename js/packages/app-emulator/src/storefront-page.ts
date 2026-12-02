@@ -158,7 +158,7 @@ const ACTIONS = {
     run: (input) => {
       const code = input.code;
       const coupon = Object.hasOwn(COUPONS, code) ? COUPONS[code] : null;
-      if (!cart.length) throw refuse('The cart is empty.', 'empty_cart');
+      if (!cart.length) throw refuse('No eligible products in cart!', 'no_eligible_items');
       if (!coupon) throw refuse('The provided coupon code is invalid.', 'invalid');
       if (coupon.expired) throw refuse('This coupon has expired!', 'expired');
       if (coupons.includes(code)) throw refuse('Coupon has already been applied!', 'already_applied');

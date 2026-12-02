@@ -207,7 +207,7 @@ export type StorefrontActionName = keyof StorefrontActionInputs;
 
 /**
  * `error` is the store's message for the shopper. `reason` is a stable code for a refusal you can act on, and
- * `details` holds its figures: `minimum` and `shortfall` when a coupon needs a bigger cart, counted over the lines it applies to.
+ * `details` holds its figures: `minimum` and `shortfall` when a coupon needs a bigger cart. A coupon's minimum may count only the products it applies to.
  */
 export type StorefrontActionResult =
   { ok: true; result: unknown } | { ok: false; error: string; reason?: string; details?: Record<string, number> };

@@ -88,7 +88,7 @@ describe("the example storefront's coupon actions", () => {
 
   it('says why it refuses a code, the way a store does', async () => {
     const store = openStore();
-    assert.equal((await store.run('cart.applyCoupon', { code: 'SAVE10' })).reason, 'empty_cart');
+    assert.equal((await store.run('cart.applyCoupon', { code: 'SAVE10' })).reason, 'no_eligible_items');
 
     await store.run('cart.add', { items: [{ productId: 'tea', quantity: 1 }] });
 
