@@ -23,7 +23,7 @@ function openStore() {
     products: [{ id: 'tea', title: 'Green tea', slug: 'green-tea', price: 12.5 }],
   });
 
-  const blocks = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];
+  const blocks = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
   const data = new Map(blocks.map(([, attributes, body]) => [/id="([^"]+)"/.exec(attributes)?.[1], body]));
   const elements = new Map<string, any>();
   const element = (id?: string): any => ({
