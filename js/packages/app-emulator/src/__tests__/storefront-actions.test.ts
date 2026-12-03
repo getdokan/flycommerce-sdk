@@ -92,14 +92,30 @@ describe("the example storefront's coupon actions", () => {
 
   it('takes off a coupon the cart no longer meets when its lines change, as a store does', async () => {
     const store = openStore();
-    assert.equal((await store.run('cart.get')).result.currency, undefined);
+    assert.equal('currency' in (await store.run('cart.get')).result, false);
 
     await store.run('cart.add', { items: [{ productId: 'tea', quantity: 4 }] });
-    assert.deepEqual(plain((await store.run('cart.applyCoupon', { code: 'BIG20' })).result.coupons), [{ code: 'BIG20', discount: 10 }]);
+    await store.run('cart.applyCoupon', { code: 'BIG20' });
+    await store.run('cart.applyCoupon', { code: 'SAVE10' });
 
     const smaller = await store.run('cart.update', { productId: 'tea', quantity: 1 });
-    assert.deepEqual(plain(smaller.result.coupons), []);
-    assert.equal(smaller.result.discount, 0);
+    assert.deepEqual(
+      plain(smaller.result.coupons.map((coupon: { code: string }) => coupon.code)),
+      ['SAVE10'],
+      'only the coupon whose minimum the cart fell under comes off'
+    );
+
+    store.undo();
+    const undone = (await store.run('cart.get')).result;
+    assert.equal(undone.count, 4);
+    assert.deepEqual(
+      plain(undone.coupons.map((coupon: { code: string }) => coupon.code)),
+      ['SAVE10'],
+      'Undo puts the line back, not the coupon'
+    );
+
+    const emptied = await store.run('cart.remove', { productId: 'tea' });
+    assert.deepEqual(plain(emptied.result.coupons), []);
   });
 
   it('says why it refuses a code, the way a store does', async () => {

@@ -70,7 +70,7 @@ const summary = () => {
   const subtotal = lines.reduce((sum, line) => sum + line.total, 0);
   const applied = coupons.map((code) => ({ code, discount: Math.round(subtotal * COUPONS[code].percent) / 100 }));
   const discount = Math.min(subtotal, applied.reduce((sum, coupon) => sum + coupon.discount, 0));
-  return { lines, count: lines.reduce((sum, line) => sum + line.quantity, 0), subtotal, discount, total: subtotal - discount, coupons: applied, currency: hasCart ? window.FlyCommerce.currency : undefined };
+  return { lines, count: lines.reduce((sum, line) => sum + line.quantity, 0), subtotal, discount, total: subtotal - discount, coupons: applied, ...(hasCart ? { currency: window.FlyCommerce.currency } : {}) };
 };
 const quantityOf = (line) => (cart.find((candidate) => key(candidate) === key(line)) || { quantity: 0 }).quantity;
 const setQuantity = (line, quantity) => {
