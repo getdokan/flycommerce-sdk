@@ -23,8 +23,12 @@ function openStore() {
     products: [{ id: 'tea', title: 'Green tea', slug: 'green-tea', price: 12.5 }],
   });
 
-  const blocks = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
-  const data = new Map(blocks.map(([, attributes, body]) => [/id="([^"]+)"/.exec(attributes)?.[1], body]));
+  // The page is ours and writes every tag as `<script ...>` / `</script>`, so plain splitting reads it.
+  const blocks = html
+    .split('<script')
+    .slice(1)
+    .map((chunk) => [chunk.slice(0, chunk.indexOf('>')), chunk.slice(chunk.indexOf('>') + 1, chunk.indexOf('</script>'))]);
+  const data = new Map(blocks.map(([attributes, body]) => [/id="([^"]+)"/.exec(attributes)?.[1], body]));
   const elements = new Map<string, any>();
   const element = (id?: string): any => ({
     textContent: (id && data.get(id)) || '',
@@ -58,7 +62,7 @@ function openStore() {
     },
   });
 
-  for (const [, attributes, body] of blocks) {
+  for (const [attributes, body] of blocks) {
     if (!attributes.includes('application/json')) vm.runInContext(body, context);
   }
 
