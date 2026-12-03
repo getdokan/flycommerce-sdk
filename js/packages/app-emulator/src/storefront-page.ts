@@ -70,7 +70,7 @@ const summary = () => {
   const subtotal = lines.reduce((sum, line) => sum + line.total, 0);
   const applied = coupons.map((code) => ({ code, discount: Math.round(subtotal * COUPONS[code].percent) / 100 }));
   const discount = Math.min(subtotal, applied.reduce((sum, coupon) => sum + coupon.discount, 0));
-  return { lines, count: lines.reduce((sum, line) => sum + line.quantity, 0), subtotal, discount, total: subtotal - discount, coupons: applied, currency: window.FlyCommerce.currency };
+  return { lines, count: lines.reduce((sum, line) => sum + line.quantity, 0), subtotal, discount, total: subtotal - discount, coupons: applied, currency: hasCart ? window.FlyCommerce.currency : undefined };
 };
 const quantityOf = (line) => (cart.find((candidate) => key(candidate) === key(line)) || { quantity: 0 }).quantity;
 const setQuantity = (line, quantity) => {
@@ -78,6 +78,9 @@ const setQuantity = (line, quantity) => {
   if (quantity === 0) { if (index >= 0) cart.splice(index, 1); }
   else if (index >= 0) cart[index].quantity = quantity;
   else { cart.push({ productId: line.productId, variationId: line.variationId, quantity }); hasCart = true; }
+  // As a store does on every line change: a coupon the cart no longer meets comes off, without a notice.
+  const subtotal = summary().subtotal;
+  for (const code of coupons.slice()) if (!cart.length || subtotal < (COUPONS[code].minimum || 0)) coupons.splice(coupons.indexOf(code), 1);
 };
 const drawCart = () => {
   const now = summary();

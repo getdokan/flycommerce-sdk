@@ -90,6 +90,18 @@ describe("the example storefront's coupon actions", () => {
     assert.equal((await store.run('cart.get')).result.total, 25);
   });
 
+  it('takes off a coupon the cart no longer meets when its lines change, as a store does', async () => {
+    const store = openStore();
+    assert.equal((await store.run('cart.get')).result.currency, undefined);
+
+    await store.run('cart.add', { items: [{ productId: 'tea', quantity: 4 }] });
+    assert.deepEqual(plain((await store.run('cart.applyCoupon', { code: 'BIG20' })).result.coupons), [{ code: 'BIG20', discount: 10 }]);
+
+    const smaller = await store.run('cart.update', { productId: 'tea', quantity: 1 });
+    assert.deepEqual(plain(smaller.result.coupons), []);
+    assert.equal(smaller.result.discount, 0);
+  });
+
   it('says why it refuses a code, the way a store does', async () => {
     const fresh = openStore();
     assert.equal((await fresh.run('cart.applyCoupon', { code: 'NOSUCHCODE' })).reason, 'empty_cart');
