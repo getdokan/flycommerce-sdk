@@ -164,7 +164,7 @@ export interface CartSummary {
   /** The subtotal less the discount. Shipping and tax are added at checkout. */
   total?: number;
   coupons?: CartCoupon[];
-  /** ISO 4217 base currency, for every amount here; can differ from `FlyCommerce.currency`. Absent when the cart is empty. */
+  /** ISO 4217 base currency, for every amount here; can differ from `FlyCommerce.currency`. Absent when the shopper has no cart. */
   currency?: string;
 }
 
