@@ -70,14 +70,14 @@ Stores that support them add functions to `window.FlyCommerce`; check before cal
 | `cart.update` | `{ productId, variationId?, quantity }` | The new cart |
 | `cart.remove` | `{ productId, variationId? }` | The new cart |
 | `cart.applyCoupon` | `{ code }` | The new cart, or a refusal with a `reason` |
-| `cart.removeCoupon` | `{ code }` | The new cart |
+| `cart.removeCoupon` | `{ code }` | The new cart, or a refusal with a reason such as `not_applied` |
 | `nav.goto` | `{ to: 'product' \| 'collection' \| 'category', slug }` or `{ to: 'cart' }` | `null`. Never another site, never checkout |
 | `ui.openCart` | — | `null` |
 
 - `subtotal` is before discounts, `discount` is everything taken off (offers and coupons), and `total` is the subtotal less the discount. Shipping and tax are worked out at checkout, so they are not in the cart. Amounts are in the store's base currency, named in `currency`, which can differ from `window.FlyCommerce.currency` when the shopper has picked another currency to browse in. A store that predates these fields sends only `lines`, `count` and `subtotal`.
 - A refused coupon answers `{ ok: false, error, reason }`. Reasons: `invalid` (no such code, or not one this shopper may use), `expired`, `not_started`, `redeemed` and `voided` (a one-time offer already used, or withdrawn), `usage_limit`, `customer_usage_limit`, `sign_in_required`, `already_applied`, `below_minimum` and `below_minimum_quantity` (both with `details: { minimum, shortfall }`, in the store's base currency or in items, except when the store finds a one-time code short only after taking it; a coupon's minimum may count only the products it applies to, so adding other products does not always close the gap), `no_eligible_items` (usually also for a cart with no lines), `stacking` (can't be combined with a discount already on the cart), `not_applicable`, `rate_limited`, `empty_cart` (the shopper has no cart yet), and `not_applied` when removing a code that isn't on the cart. Stores may add reasons, so treat one you don't know as `not_applicable`. A store's coupon codes are matched exactly as the merchant typed them, so `save10` is not `SAVE10`. A one-time offer code is accepted in any case and listed on the cart in upper case. To remove a code, pass it exactly as `cart.get` lists it. Check `can('cart.applyCoupon')` first: older stores don't have it.
 - `can(name)` says whether the store has an action; `actions()` lists them, each with a description written for an AI choosing a tool and whether it `changes` the cart.
-- The store announces every change with its own notice and an Undo, and allows at most 10 changes a minute per page.
+- The store announces every change the shopper can see with its own notice and an Undo, and allows at most 10 changes a minute per page.
 - After each change, `flycommerce:cart:updated` is dispatched on `window` with the new cart as `detail`.
 - Actions work on the cart of whoever is on the page, guest or signed in, so a script never needs the cart's id and is never given it. An app's server can't change a cart: Cart and Checkout refuse app tokens.
 
