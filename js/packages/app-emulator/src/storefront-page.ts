@@ -57,6 +57,8 @@ const load = (when) => config.scripts.filter((script) => (script.load || 'idle')
 const products = JSON.parse(document.getElementById('store-products').textContent);
 const cart = [];
 const coupons = [];
+// A store starts the shopper's cart on the first add; until then a coupon has no cart to go on.
+let hasCart = false;
 // Example codes: one that works, one that needs a bigger cart, one that has expired.
 const COUPONS = { SAVE10: { percent: 10 }, BIG20: { percent: 20, minimum: 50 }, SUMMER: { percent: 15, expired: true } };
 const changes = [];
@@ -75,7 +77,7 @@ const setQuantity = (line, quantity) => {
   const index = cart.findIndex((candidate) => key(candidate) === key(line));
   if (quantity === 0) { if (index >= 0) cart.splice(index, 1); }
   else if (index >= 0) cart[index].quantity = quantity;
-  else cart.push({ productId: line.productId, variationId: line.variationId, quantity });
+  else { cart.push({ productId: line.productId, variationId: line.variationId, quantity }); hasCart = true; }
 };
 const drawCart = () => {
   const now = summary();
@@ -158,6 +160,7 @@ const ACTIONS = {
     run: (input) => {
       const code = input.code;
       const coupon = Object.hasOwn(COUPONS, code) ? COUPONS[code] : null;
+      if (!hasCart) throw refuse('The cart is empty.', 'empty_cart');
       if (!coupon) throw refuse('The provided coupon code is invalid.', 'invalid');
       if (!cart.length) throw refuse('No eligible products in cart!', 'no_eligible_items');
       if (coupon.expired) throw refuse('This coupon has expired!', 'expired');
@@ -176,6 +179,7 @@ const ACTIONS = {
     valid: couponCode,
     run: (input) => {
       const code = input.code;
+      if (!hasCart) throw refuse('The cart is empty.', 'empty_cart');
       if (!coupons.includes(code)) throw refuse('That coupon is not on the cart.', 'not_applied');
       const before = cart.map((entry) => ({ ...entry }));
       const couponsBefore = coupons.slice();

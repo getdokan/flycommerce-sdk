@@ -87,10 +87,17 @@ describe("the example storefront's coupon actions", () => {
   });
 
   it('says why it refuses a code, the way a store does', async () => {
-    const store = openStore();
-    assert.equal((await store.run('cart.applyCoupon', { code: 'SAVE10' })).reason, 'no_eligible_items');
-    assert.equal((await store.run('cart.applyCoupon', { code: 'NOSUCHCODE' })).reason, 'invalid');
+    const fresh = openStore();
+    assert.equal((await fresh.run('cart.applyCoupon', { code: 'NOSUCHCODE' })).reason, 'empty_cart');
+    assert.equal((await fresh.run('cart.removeCoupon', { code: 'SAVE10' })).reason, 'empty_cart');
 
+    // Emptied, the cart still exists, so the code is judged first.
+    await fresh.run('cart.add', { items: [{ productId: 'tea', quantity: 1 }] });
+    await fresh.run('cart.remove', { productId: 'tea' });
+    assert.equal((await fresh.run('cart.applyCoupon', { code: 'SAVE10' })).reason, 'no_eligible_items');
+    assert.equal((await fresh.run('cart.applyCoupon', { code: 'NOSUCHCODE' })).reason, 'invalid');
+
+    const store = openStore();
     await store.run('cart.add', { items: [{ productId: 'tea', quantity: 1 }] });
 
     const reasons = [];
