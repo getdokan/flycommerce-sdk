@@ -216,7 +216,7 @@ export interface StorefrontActionInfo {
   name: StorefrontActionName;
   /** One sentence, written for an AI model choosing a tool. */
   description: string;
-  /** Changes something the shopper owns: announced with Undo, and at most 10 a minute. */
+  /** Changes something the shopper owns: at most 10 a minute, and announced with Undo when the shopper can see the change. */
   changes: boolean;
 }
 
