@@ -1,4 +1,5 @@
-export type AppBridgeAction = 'APP_READY' | 'GET_SESSION_TOKEN' | 'NAVIGATE' | 'TOAST' | 'LOADING' | 'TITLE_BAR' | 'RESIZE' | 'CONFIRM';
+export type AppBridgeAction =
+  'APP_READY' | 'GET_SESSION_TOKEN' | 'NAVIGATE' | 'TOAST' | 'LOADING' | 'TITLE_BAR' | 'RESIZE' | 'CONFIRM' | 'MODAL';
 
 export type AppBridgeMessage<T = any> = {
   source: 'flycom-app-bridge';
@@ -20,7 +21,7 @@ export type AppBridgeResponse<T = any> = {
   error?: string;
 };
 
-export type AppBridgeEventName = 'TITLE_ACTION' | 'CONTEXT' | 'VIEWPORT';
+export type AppBridgeEventName = 'TITLE_ACTION' | 'CONTEXT' | 'VIEWPORT' | 'MODAL_DISMISS' | 'MODAL_SYNC';
 
 /** Sent by the dashboard on its own initiative, not in reply to a request. */
 export type AppBridgeEvent<T = any> = {
@@ -72,6 +73,11 @@ export interface ConfirmOptions {
 }
 
 /** The part of the app's frame the merchant can see, in CSS pixels from the top of the frame. */
+/** Sent when the app's first modal dialog opens and when its last one closes, so the dashboard dims around the frame. */
+export interface ModalState {
+  open: boolean;
+}
+
 export interface FrameViewport {
   top: number;
   height: number;

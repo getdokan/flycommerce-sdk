@@ -136,6 +136,40 @@ const scheduleViewport = () => { viewportFrame ||= requestAnimationFrame(reportV
 document.addEventListener('scroll', scheduleViewport, { capture: true, passive: true });
 window.addEventListener('resize', scheduleViewport);
 
+// As the dashboard: the app dims its own frame while a modal dialog is open, the dashboard dims the rest,
+// stops scrolling, and stretches the frame to the bottom of the screen so the dialog has room.
+let appHeight = 600;
+let modalOpen = false;
+let syncTimer = 0;
+const backdrop = document.getElementById('modal-backdrop');
+const showModal = (open) => {
+  modalOpen = open;
+  document.documentElement.classList.toggle('app-modal-open', open);
+  backdrop.hidden = !open;
+  sizeFrame();
+};
+const sizeFrame = () => {
+  const room = modalOpen ? Math.ceil(window.innerHeight - frame.getBoundingClientRect().top) : 0;
+  frame.style.height = Math.max(appHeight, room) + 'px';
+  if (modalOpen) {
+    const r = frame.getBoundingClientRect();
+    backdrop.style.clipPath = 'polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ' +
+      r.left + 'px ' + r.top + 'px, ' + r.right + 'px ' + r.top + 'px, ' + r.right + 'px ' + r.bottom + 'px, ' + r.left + 'px ' + r.bottom + 'px, ' + r.left + 'px ' + r.top + 'px)';
+  }
+  scheduleViewport();
+};
+// Focus stays in the app's dialog, so Escape and Tab still work there.
+backdrop.addEventListener('mousedown', (event) => event.preventDefault());
+backdrop.addEventListener('click', () => emit('MODAL_DISMISS', {}));
+// After any load, a page with the bridge answers the sync; silence means nothing is left to close the backdrop.
+frame.addEventListener('load', () => {
+  if (!modalOpen) return;
+  emit('MODAL_SYNC', {});
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => showModal(false), 1000);
+});
+window.addEventListener('resize', () => { if (modalOpen) sizeFrame(); });
+
 const renderTitleBar = (bar) => {
   document.getElementById('page-title').textContent = bar.title;
   document.getElementById('page-subtitle').textContent = bar.subtitle;
@@ -160,6 +194,7 @@ window.addEventListener('message', async (event) => {
   switch (data.action) {
     case 'APP_READY':
       ready = true;
+      if (modalOpen) showModal(false);
       document.getElementById('loading').hidden = true;
       reply(data, true, context());
       return scheduleViewport();
@@ -194,8 +229,18 @@ window.addEventListener('message', async (event) => {
     }
     case 'RESIZE': {
       const height = data.payload && data.payload.height;
-      if (typeof height === 'number' && Number.isFinite(height)) frame.style.height = Math.ceil(Math.min(Math.max(height, 120), 50000)) + 'px';
-      return scheduleViewport();
+      if (typeof height !== 'number' || !Number.isFinite(height)) return sizeFrame();
+      const shown = parseInt(frame.style.height, 10);
+      // A full-height page reports the stretch back; keeping it would grow the frame on every dialog.
+      if (modalOpen && shown > appHeight && Math.abs(height - shown) <= 1) return;
+      appHeight = Math.ceil(Math.min(Math.max(height, 120), 50000));
+      return sizeFrame();
+    }
+    case 'MODAL': {
+      clearTimeout(syncTimer);
+      const open = Boolean(data.payload && data.payload.open === true);
+      if (open === modalOpen) return;
+      return showModal(open);
     }
     case 'CONFIRM': {
       const question = parseConfirmation(data.payload);
@@ -246,6 +291,8 @@ h1 { font-size:20px; margin:0; }
 .frame-wrap { position:relative; }
 #app-frame { display:block; width:100%; border:0; height:600px; background:transparent; }
 #loading { position:absolute; inset:0; display:grid; place-items:center; background:var(--bg); color:var(--muted); } #loading[hidden] { display:none; }
+#modal-backdrop { position:fixed; inset:0; z-index:20; background:rgb(10 10 16 / .5); backdrop-filter:blur(2px); } #modal-backdrop[hidden] { display:none; }
+.app-modal-open { overflow:hidden; }
 #toasts { position:fixed; inset-inline-end:16px; bottom:16px; display:grid; gap:8px; }
 .toast { background:var(--panel); border:1px solid var(--line); border-inline-start:3px solid var(--accent); padding:10px 14px; border-radius:8px; max-width:360px; }
 .toast-success { border-inline-start-color:#12b76a; } .toast-error { border-inline-start-color:#d92d20; } .toast-warning { border-inline-start-color:#f79009; }
@@ -297,6 +344,7 @@ export function hostPage(config: HostPageConfig): string {
   </div>
   <details><summary>Bridge messages</summary><ul id="bridge-log"></ul></details>
 </main>
+<div id="modal-backdrop" hidden></div>
 <div id="toasts" role="status" aria-live="polite"></div>
 <dialog id="confirm-dialog" aria-labelledby="confirm-title">
   <h2 id="confirm-title"></h2>
