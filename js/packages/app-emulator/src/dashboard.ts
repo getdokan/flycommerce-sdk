@@ -153,6 +153,7 @@ export class ExampleDashboard {
           store: options.store,
           userId: options.userId ?? ROLE_USERS[role],
           role,
+          dashboardOrigin: this.url,
         }),
         token_type: 'Bearer',
         expires_in: 60,

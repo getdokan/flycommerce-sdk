@@ -314,11 +314,16 @@ describe('the fake platform', () => {
       jwksUrl: platform.hub.jwksUrl,
       allowedIssuers: [platform.hub.issuer],
     });
+    const keys = await fetch(platform.hub.jwksUrl, { headers: { Origin: 'http://127.0.0.1:4600' } });
+    const dashboardOrigin = dashboard.url;
     await dashboard.close();
 
     assert.match(page, /sandbox="allow-scripts allow-forms allow-popups allow-same-origin allow-modals allow-downloads"/);
     assert.ok(!page.includes('allow-top-navigation'), 'an app can never take over the dashboard tab');
     assert.strictEqual(missing.status, 404);
     assert.strictEqual(session.user_role, 'admin');
+    // What the bridge in the app's page checks before it trusts the frame around it.
+    assert.strictEqual(session.dashboard_origin, dashboardOrigin);
+    assert.strictEqual(keys.headers.get('access-control-allow-origin'), '*');
   });
 });

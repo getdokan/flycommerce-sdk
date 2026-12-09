@@ -25,7 +25,7 @@ it('starts when loaded in <head>, and watches popups once <body> exists', async 
   body.remove();
 
   let failed: unknown = null;
-  createApp({ appId: 'export' }).ready.catch((error) => (failed = error));
+  createApp({ appId: 'export', parentOrigin: 'https://store.flycommerce.com' }).ready.catch((error) => (failed = error));
   await settle();
   expect(failed).toBeNull();
 

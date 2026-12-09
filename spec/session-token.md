@@ -38,6 +38,7 @@ A JWT ([RFC 7519](https://www.rfc-editor.org/rfc/rfc7519)) signed with **RS256**
 | `app_id` | Your app's ID (same as `aud`) |
 | `installation_id` | This store's installation of your app |
 | `sid` | Identifies the user's dashboard login. Logging out ends tokens from that login. |
+| `dashboard_origin` | The origin of the dashboard page that asked for the token: the store's platform host or one of its active custom domains, e.g. `https://shop.example.com`. The bridge in your page checks it against the page that framed it; your server doesn't need it, and must keep using `store_domain` for the store. |
 | `iat`, `nbf`, `exp` | Issued at, not before, expiry (Unix seconds) |
 | `jti` | A unique ID for this token |
 
@@ -53,7 +54,7 @@ https://app.flycommerce.com/.well-known/jwks.json
 
 Each FlyCommerce region signs with its own key; the set holds one public key per region.
 
-- **Cache** the set. It's served with `Cache-Control: public, max-age=3600`.
+- **Cache** the set. It's served with `Cache-Control: public, max-age=3600`, and with `Access-Control-Allow-Origin: *` because the bridge in your page reads it too.
 - **Use the key whose `kid` matches** the token header. Use only keys with `kty` `RSA`, and `use` `sig` and `alg` `RS256` when present.
 - **On an unknown `kid`, fetch the set again**, since keys rotate. Do it at most every 30 seconds, so forged `kid`s can't make you hammer the endpoint.
 - **Time out** the fetch (5 seconds is plenty) rather than hold requests open.

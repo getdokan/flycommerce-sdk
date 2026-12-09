@@ -46,6 +46,8 @@ export interface SessionTokenOptions {
   ttlSeconds?: number;
   /** Which dashboard login the token was issued under; logout() with the same id ends user access tokens from it. */
   loginId?: string;
+  /** The origin of the dashboard page that asked, which the bridge checks its parent against. */
+  dashboardOrigin?: string;
 }
 
 const ACCESS_TOKEN_TTL_SECONDS = 900;
@@ -169,6 +171,7 @@ export class FakeHub {
       exp: now + (options.ttlSeconds ?? SESSION_TOKEN_TTL_SECONDS),
       jti: crypto.randomUUID(),
       sid: this.sessionRef(options),
+      ...(options.dashboardOrigin ? { dashboard_origin: options.dashboardOrigin } : {}),
     };
 
     return this.sign(payload);
@@ -229,7 +232,8 @@ export class FakeHub {
   private async route(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
     if (req.method === 'GET' && url.pathname === '/.well-known/jwks.json') {
       const jwk = this.keys.publicKey.export({ format: 'jwk' });
-      return sendJson(res, 200, { keys: [{ ...jwk, kid: KEY_ID, alg: 'RS256', use: 'sig' }] });
+      // Public keys: the bridge in an app's page reads them too.
+      return sendJson(res, 200, { keys: [{ ...jwk, kid: KEY_ID, alg: 'RS256', use: 'sig' }] }, { 'Access-Control-Allow-Origin': '*' });
     }
 
     if (req.method === 'POST' && url.pathname === '/api/oauth/token') {

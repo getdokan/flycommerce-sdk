@@ -85,8 +85,13 @@ export interface FrameViewport {
 
 export interface AppConfig {
   appId: string;
-  /** The embedding dashboard's origin. Defaults to the origin in document.referrer. */
+  /**
+   * Pins the dashboard's origin and skips checking it. Left out, the page that framed the app is the dashboard only once
+   * it hands over a session token FlyCommerce issued to its origin; until then nothing is sent to it or taken from it.
+   */
   parentOrigin?: string;
+  /** Where FlyCommerce's public keys are, to check that token. Defaults to <meta name="flycom-jwks-url">, then production's. */
+  jwksUrl?: string;
   /** Put the dashboard's locale, direction, theme and visible area on <html>. Defaults to true. */
   applyContext?: boolean;
   /** Your backend's origins other than the page's own, such as `https://api.my-app.example`, that `fetch()` may send the session token to. */
@@ -110,6 +115,8 @@ export interface SessionTokenPayload {
   jti: string;
   /** Hash of the dashboard login this was issued under; user access tokens stop working when that login ends. */
   sid?: string;
+  /** The origin of the dashboard page that asked for the token: one of the store's own hosts. */
+  dashboard_origin?: string;
   [key: string]: any;
 }
 
