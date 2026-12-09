@@ -90,8 +90,12 @@ const OPEN_MODALS = '[aria-modal="true"]:not([data-state="closed"])';
 
 // Opacity is left out: a dialog fading in starts at 0, and no mutation follows to say it is shown.
 function shown(modal: Element): boolean {
-  if (typeof modal.checkVisibility === 'function') return modal.checkVisibility({ visibilityProperty: true });
-  return modal.getClientRects().length > 0 && getComputedStyle(modal).visibility === 'visible';
+  // Older engines know only checkVisibilityCSS and ignore visibilityProperty, so visibility is read either way.
+  const rendered =
+    typeof modal.checkVisibility === 'function'
+      ? modal.checkVisibility({ checkVisibilityCSS: true, visibilityProperty: true })
+      : modal.getClientRects().length > 0;
+  return rendered && getComputedStyle(modal).visibility === 'visible';
 }
 
 function modalOpen(): boolean {
@@ -137,7 +141,6 @@ export class AppBridge {
   private stopWatchingModals: (() => void) | null = null;
   private modalReported = false;
   private measureAfterModal = false;
-  private measureAgain: (() => void) | null = null;
   private readonly pendingRequests = new Map<string, PendingRequest>();
   private readonly listeners: Listeners = {
     TITLE_ACTION: new Set(),
@@ -230,11 +233,6 @@ export class AppBridge {
     if (data.event === 'VIEWPORT') {
       const viewport = parseFrameViewport(data.payload);
       if (viewport) this.setViewport(viewport);
-      // The frame has given back the room a dialog took, so content that grew meanwhile is reported again.
-      if (this.measureAfterModal) {
-        this.measureAfterModal = false;
-        this.measureAgain?.();
-      }
       return;
     }
 
@@ -392,10 +390,17 @@ export class AppBridge {
     const schedule = () => {
       frame ||= requestAnimationFrame(report);
     };
-    this.measureAgain = () => {
-      reported = -1;
-      schedule();
+    // Once the frame gives back the room a dialog took, content that grew meanwhile is reported even if unchanged.
+    let frameHeight = window.innerHeight;
+    const shrunk = () => {
+      if (window.innerHeight < frameHeight && this.measureAfterModal) {
+        this.measureAfterModal = false;
+        reported = -1;
+        schedule();
+      }
+      frameHeight = window.innerHeight;
     };
+    window.addEventListener('resize', shrunk);
 
     const sizes = new ResizeObserver(schedule);
     sizes.observe(root);
@@ -423,6 +428,7 @@ export class AppBridge {
       sizes.disconnect();
       popups.disconnect();
       cancelAnimationFrame(frame);
+      window.removeEventListener('resize', shrunk);
     };
   }
 
@@ -450,16 +456,24 @@ export class AppBridge {
 
     if (document.body) watch();
     else document.addEventListener('DOMContentLoaded', watch, { once: true });
-    // A delayed visibility transition hides a dialog after its last mutation.
-    document.addEventListener('transitionend', check, true);
-    document.addEventListener('animationend', check, true);
+    // A delayed visibility transition hides a dialog after its last mutation; one check a frame covers a burst.
+    let ended = 0;
+    const checkLater = () => {
+      ended ||= requestAnimationFrame(() => {
+        ended = 0;
+        check();
+      });
+    };
+    document.addEventListener('transitionend', checkLater, true);
+    document.addEventListener('animationend', checkLater, true);
 
     check();
 
     return () => {
       changes.disconnect();
-      document.removeEventListener('transitionend', check, true);
-      document.removeEventListener('animationend', check, true);
+      document.removeEventListener('transitionend', checkLater, true);
+      document.removeEventListener('animationend', checkLater, true);
+      cancelAnimationFrame(ended);
       if (this.modalReported) this.notify('MODAL', { open: false } satisfies ModalState);
       this.modalReported = false;
     };
@@ -580,7 +594,6 @@ export class AppBridge {
     }
 
     this.stopResizing?.();
-    this.measureAgain = null;
     this.stopResizing = null;
     this.stopWatchingModals?.();
     this.stopWatchingModals = null;

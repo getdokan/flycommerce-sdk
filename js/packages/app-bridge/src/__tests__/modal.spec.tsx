@@ -183,25 +183,60 @@ describe('telling the dashboard a modal dialog is open', () => {
     dialog.getClientRects = () => [] as unknown as DOMRectList;
 
     document.dispatchEvent(new Event('transitionend'));
+    document.dispatchEvent(new Event('transitionend'));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
 
     expect(modalStates()).toEqual([{ open: true }, { open: false }]);
   });
 
-  it('reports its height again once the dashboard has given back the room a dialog took', async () => {
+  it('reads visibility itself, where checkVisibility ignores the newer option', async () => {
     const dialog = openDialog();
+    // An older engine that checks only display and content-visibility.
+    dialog.checkVisibility = () => true;
+    dialog.style.visibility = 'hidden';
     await settle();
+
+    expect(modalStates()).toEqual([]);
+  });
+
+  describe('once the frame gives back the room a dialog took', () => {
     const resizes = () => posted.filter((message) => message.action === 'RESIZE');
-    fromDashboard({ source: 'flycom-dashboard', appId: 'export', event: 'VIEWPORT', payload: { top: 0, height: 600 } });
-    await settle();
-    const before = resizes().length;
+    const frameTo = (height: number) => {
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+      window.dispatchEvent(new Event('resize'));
+    };
+    const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
-    dialog.remove();
-    await settle();
-    fromDashboard({ source: 'flycom-dashboard', appId: 'export', event: 'VIEWPORT', payload: { top: 0, height: 218 } });
-    await settle();
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+    it('reports its height again, so content that grew while the frame was stretched is not lost', async () => {
+      frameTo(218);
+      const dialog = openDialog();
+      await settle();
+      frameTo(618);
+      dialog.remove();
+      await settle();
+      await nextFrame();
+      const before = resizes().length;
 
-    expect(resizes().length).toBe(before + 1);
+      frameTo(218);
+      await nextFrame();
+
+      expect(resizes().length).toBe(before + 1);
+    });
+
+    it('waits for the frame to shrink, not a stretch that lands after the dialog closed', async () => {
+      frameTo(218);
+      const dialog = openDialog();
+      await settle();
+      dialog.remove();
+      await settle();
+      await nextFrame();
+      const before = resizes().length;
+
+      frameTo(618);
+      await nextFrame();
+
+      expect(resizes().length).toBe(before);
+    });
   });
 
   it('says closed when the app is torn down with a dialog still open', async () => {

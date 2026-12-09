@@ -166,7 +166,7 @@ frame.addEventListener('load', () => {
   if (!modalOpen) return;
   emit('MODAL_SYNC', {});
   clearTimeout(syncTimer);
-  syncTimer = setTimeout(() => showModal(false), 300);
+  syncTimer = setTimeout(() => showModal(false), 1000);
 });
 window.addEventListener('resize', () => { if (modalOpen) sizeFrame(); });
 
