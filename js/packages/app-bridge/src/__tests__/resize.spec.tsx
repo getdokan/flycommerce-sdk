@@ -43,7 +43,7 @@ function openPopup(bottom: number, { height = 300, side = 'bottom' } = {}): HTML
 
 describe('the frame height the app reports', () => {
   beforeAll(() => {
-    createApp({ appId: 'export' });
+    createApp({ appId: 'export', parentOrigin: 'https://store.flycommerce.com' });
   });
 
   afterEach(() => {

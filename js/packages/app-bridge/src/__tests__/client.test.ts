@@ -34,6 +34,7 @@ Object.assign(globalThis, {
     addEventListener: (_type: string, fn: Listener) => {
       listener = fn;
     },
+    removeEventListener: () => {},
     fetch: (input: any, init?: any) => {
       fetchCalls.push({ input, init });
       return Promise.resolve(new Response('ok'));
@@ -78,18 +79,19 @@ function dashboardEvent(data: Record<string, unknown>, from: { source?: unknown;
 describe('@flycommerce/app-bridge client', () => {
   it('posts only to the dashboard that embedded it', () => {
     posted.length = 0;
-    createApp({ appId: 'printer' });
+    const app = createApp({ appId: 'printer' });
 
     assert.strictEqual(posted[0].targetOrigin, dashboard);
     assert.strictEqual(posted[0].message.action, 'APP_READY');
     assert.strictEqual(posted[0].message.nonce, 'n-123');
 
     reply(posted[0].message, undefined);
+    app.destroy();
   });
 
   it('ignores replies from another window or another origin', async () => {
     posted.length = 0;
-    const app = createApp({ appId: 'printer' });
+    const app = createApp({ appId: 'printer', parentOrigin: dashboard });
     reply(posted[0].message, undefined);
 
     const token = app.getSessionToken();
@@ -104,7 +106,7 @@ describe('@flycommerce/app-bridge client', () => {
 
   it('lays the page out in the dashboard locale, direction and theme', async () => {
     posted.length = 0;
-    const app = createApp({ appId: 'printer' });
+    const app = createApp({ appId: 'printer', parentOrigin: dashboard });
     reply(posted[0].message, { locale: 'ar', direction: 'rtl', theme: 'dark' });
 
     assert.deepStrictEqual(await app.ready, { locale: 'ar', direction: 'rtl', theme: 'dark' });
@@ -120,7 +122,7 @@ describe('@flycommerce/app-bridge client', () => {
 
   it('sends title bars without waiting for a reply, and takes header clicks only from the dashboard', () => {
     posted.length = 0;
-    const app = createApp({ appId: 'printer' });
+    const app = createApp({ appId: 'printer', parentOrigin: dashboard });
     reply(posted[0].message, undefined);
 
     app.setTitleBar({ title: 'Invoices', actions: [{ id: 'print', label: 'Print', variant: 'primary' }] });
@@ -141,7 +143,7 @@ describe('@flycommerce/app-bridge client', () => {
 
   it('asks in the dashboard dialog and confirms only on an explicit yes', async () => {
     posted.length = 0;
-    const app = createApp({ appId: 'printer' });
+    const app = createApp({ appId: 'printer', parentOrigin: dashboard });
     reply(posted[0].message, undefined);
 
     const declined = app.confirm({ title: 'Disconnect?', message: 'Syncing stops.', destructive: true });
@@ -161,7 +163,7 @@ describe('@flycommerce/app-bridge client', () => {
 
   it('exposes the visible part of the frame so overlays can centre on it', () => {
     posted.length = 0;
-    const app = createApp({ appId: 'printer' });
+    const app = createApp({ appId: 'printer', parentOrigin: dashboard });
     reply(posted[0].message, undefined);
     const seen: number[] = [];
     app.on('VIEWPORT', ({ top }) => seen.push(top));
@@ -178,7 +180,7 @@ describe('@flycommerce/app-bridge client', () => {
 
   it('shares one token request between concurrent calls, and asks again after a failure or near expiry', async () => {
     posted.length = 0;
-    const app = createApp({ appId: 'printer' });
+    const app = createApp({ appId: 'printer', parentOrigin: dashboard });
     reply(posted[0].message, undefined);
     const tokenRequests = () => posted.filter((entry) => entry.message.action === 'GET_SESSION_TOKEN').map((entry) => entry.message);
 
@@ -203,7 +205,7 @@ describe('@flycommerce/app-bridge client', () => {
   it('sends the session token only to the page origin and fetchOrigins, and refuses other URLs', async () => {
     posted.length = 0;
     fetchCalls.length = 0;
-    const app = createApp({ appId: 'printer', fetchOrigins: ['https://api.printer.example/'] });
+    const app = createApp({ appId: 'printer', parentOrigin: dashboard, fetchOrigins: ['https://api.printer.example/'] });
     reply(posted[0].message, undefined);
 
     const first = app.fetch('/api/invoices');
@@ -238,7 +240,7 @@ describe('@flycommerce/app-bridge client', () => {
   it('resolves a relative URL against the document base, as fetch() does', async () => {
     posted.length = 0;
     fetchCalls.length = 0;
-    const app = createApp({ appId: 'printer' });
+    const app = createApp({ appId: 'printer', parentOrigin: dashboard });
     reply(posted[0].message, undefined);
 
     Object.assign(fakeDocument, { baseURI: 'https://cdn.example/' });
@@ -251,8 +253,10 @@ describe('@flycommerce/app-bridge client', () => {
   });
 
   it('refuses a fetchOrigins entry that is not an http origin', () => {
-    assert.throws(() => createApp({ appId: 'printer', fetchOrigins: ['api.printer.example'] }));
-    assert.throws(() => createApp({ appId: 'printer', fetchOrigins: ['ftp://api.printer.example'] }), { message: /http and https/ });
+    assert.throws(() => createApp({ appId: 'printer', parentOrigin: dashboard, fetchOrigins: ['api.printer.example'] }));
+    assert.throws(() => createApp({ appId: 'printer', parentOrigin: dashboard, fetchOrigins: ['ftp://api.printer.example'] }), {
+      message: /http and https/,
+    });
   });
 
   it('refuses to talk when it cannot tell who embedded it', async () => {

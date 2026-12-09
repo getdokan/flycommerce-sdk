@@ -40,18 +40,18 @@ describe('@flycommerce/app-bridge/react', () => {
 
   it('shows the title bar in the dashboard, and sends it again only when it changes', () => {
     const { rerender, getByText } = render(
-      <AppBridgeProvider appId="title-app">
+      <AppBridgeProvider appId="title-app" parentOrigin={dashboard}>
         <Page title="Invoices" onPrint={() => {}} />
       </AppBridgeProvider>
     );
 
     rerender(
-      <AppBridgeProvider appId="title-app">
+      <AppBridgeProvider appId="title-app" parentOrigin={dashboard}>
         <Page title="Invoices" onPrint={() => {}} />
       </AppBridgeProvider>
     );
     rerender(
-      <AppBridgeProvider appId="title-app">
+      <AppBridgeProvider appId="title-app" parentOrigin={dashboard}>
         <Page title="Packing slips" onPrint={() => {}} />
       </AppBridgeProvider>
     );
@@ -66,12 +66,12 @@ describe('@flycommerce/app-bridge/react', () => {
     const first = vi.fn();
     const latest = vi.fn();
     const { rerender } = render(
-      <AppBridgeProvider appId="click-app">
+      <AppBridgeProvider appId="click-app" parentOrigin={dashboard}>
         <Page title="Invoices" onPrint={first} />
       </AppBridgeProvider>
     );
     rerender(
-      <AppBridgeProvider appId="click-app">
+      <AppBridgeProvider appId="click-app" parentOrigin={dashboard}>
         <Page title="Invoices" onPrint={latest} />
       </AppBridgeProvider>
     );
@@ -88,7 +88,7 @@ describe('@flycommerce/app-bridge/react', () => {
     }
 
     const { findByText } = render(
-      <AppBridgeProvider appId="context-app">
+      <AppBridgeProvider appId="context-app" parentOrigin={dashboard}>
         <Locale />
       </AppBridgeProvider>
     );

@@ -23,6 +23,8 @@ export interface WebAppOptions {
   /** Paths that render the app, e.g. /overview. Taken from `config` when it is given. */
   pages?: string[];
   frameAncestors?: string[];
+  /** Written as <meta name="flycom-jwks-url">, so the page checks its dashboard against this environment's keys. Defaults to JWKS_URL. */
+  jwksUrl?: string;
 }
 
 /**
@@ -43,7 +45,9 @@ export async function serveWebApp(
 
   if (pages.includes(pathname)) {
     const index = await fs.readFile(path.join(path.resolve(options.root), 'index.html'), 'utf8');
-    const body = index.replace('</head>', `  <meta name="flycom-app-id" content="${escapeHtml(options.appId)}">\n  </head>`);
+    const jwksUrl = options.jwksUrl ?? process.env.JWKS_URL;
+    const jwks = jwksUrl ? `  <meta name="flycom-jwks-url" content="${escapeHtml(jwksUrl)}">\n` : '';
+    const body = index.replace('</head>', () => `  <meta name="flycom-app-id" content="${escapeHtml(options.appId)}">\n${jwks}  </head>`);
 
     res.writeHead(200, {
       'Content-Type': 'text/html; charset=utf-8',

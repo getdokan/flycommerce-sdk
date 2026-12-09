@@ -44,7 +44,7 @@ describe('telling the dashboard a modal dialog is open', () => {
   let app: ReturnType<typeof createApp>;
 
   beforeAll(() => {
-    app = createApp({ appId: 'export' });
+    app = createApp({ appId: 'export', parentOrigin: dashboard });
   });
 
   afterEach(async () => {

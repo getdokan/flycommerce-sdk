@@ -111,6 +111,9 @@ A shopper token from a storefront script is verified the same way, with `verifyS
 ## Security
 
 - The bridge only talks to the dashboard that framed it. It checks the sender and origin of every message, and never posts to `*`.
+- Any site can frame your page, so the frame around it is not believed on its word. Before the bridge sends anything but its first two messages, or takes anything from it, the frame must hand over a session token that a FlyCommerce key signed for your app and for that frame's origin (`dashboard_origin`). That covers a store's custom domain too. A page that can't is refused: `ready` resolves `null`, `embedded` turns `false`, and requests reject. A failed token request or key fetch, or a key not published yet, is retried with backoff instead, and calls made meanwhile reject after 15 seconds. The keys come from `createApp({ jwksUrl })`, else `<meta name="flycom-jwks-url">` in `<head>` (which `serveWebApp` writes from `jwksUrl` or the server's `JWKS_URL`), else production's. Never from the token itself.
+- `createApp({ parentOrigin })` pins the dashboard's origin and skips that check. Use it only for an origin you control.
+- What the check proves: the frame is on one of the store's own hosts, where its dashboard runs. The store's storefront shares those hosts, so code a merchant runs on their own storefront can act as their dashboard. It only ever gets that store's own session tokens, so don't treat the frame as proof of anything beyond the store named in the token.
 - `fetch()` sends the session token only to the page's origin and `fetchOrigins`, so a URL you didn't list never receives it.
 - `verifySessionToken` accepts only RS256 tokens signed by a FlyCommerce key, for your app (`aud`) and from FlyCommerce (`iss`), within their 60-second life.
 

@@ -166,6 +166,53 @@ describe('serveWebApp', () => {
 
     assert.strictEqual(await serveWebApp('GET', '/assets/%E0%A4%A', res, { root, appId: 'a' }), false);
   });
+
+  it("tells the page which keys to check its dashboard's token against", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'web-'));
+    fs.writeFileSync(path.join(root, 'index.html'), '<html><head></head><body></body></html>');
+    const serve = (jwksUrl?: string) =>
+      listen(async (req, res) => {
+        await serveWebApp(req.method, new URL(req.url ?? '/', 'http://x').pathname, res, { root, appId: 'a', pages: ['/'], jwksUrl });
+      });
+
+    const staging = await serve('https://hub.example.test/.well-known/jwks.json?"><script>');
+    const production = await serve();
+
+    try {
+      assert.match(
+        await (await fetch(staging.url)).text(),
+        /<meta name="flycom-jwks-url" content="https:\/\/hub\.example\.test\/\.well-known\/jwks\.json\?&#34;&#62;&#60;script&#62;">/
+      );
+      const dollars = await serve("https://hub.example.test/jwks.json?$'");
+      try {
+        assert.match(
+          await (await fetch(dollars.url)).text(),
+          /jwks\.json\?\$&#39;">\n {2}<\/head><body><\/body>/,
+          "$' is not a replacement pattern"
+        );
+      } finally {
+        await dollars.close();
+      }
+      const unset = process.env.JWKS_URL;
+      try {
+        delete process.env.JWKS_URL;
+        assert.doesNotMatch(await (await fetch(production.url)).text(), /flycom-jwks-url/, 'left out, the bridge uses production keys');
+
+        // What `flycommerce app dev --local` and a staging deploy set for the server.
+        process.env.JWKS_URL = 'http://127.0.0.1:4000/.well-known/jwks.json';
+        assert.match(
+          await (await fetch(production.url)).text(),
+          /<meta name="flycom-jwks-url" content="http:\/\/127\.0\.0\.1:4000\/\.well-known\/jwks\.json">/
+        );
+      } finally {
+        if (unset === undefined) delete process.env.JWKS_URL;
+        else process.env.JWKS_URL = unset;
+      }
+    } finally {
+      await staging.close();
+      await production.close();
+    }
+  });
 });
 
 describe('json', () => {
