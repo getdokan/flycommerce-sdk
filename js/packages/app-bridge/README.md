@@ -58,6 +58,15 @@ export function App() {
 }
 ```
 
+### Dialogs
+
+The dashboard sizes your frame to your page and scrolls the page itself, so a dialog in your frame needs two things to look like the dashboard's own:
+
+- **Mark it modal.** Put `aria-modal="true"` on the dialog. While one is shown, the bridge tells the dashboard, which dims everything around your frame, stops its page scrolling and stretches your frame to the bottom of the screen. A click on that backdrop reaches your page as a click outside the dialog, so the dialog closes exactly when a click on your own backdrop would close it (an alert dialog stays). A dialog closing with `data-state="closed"` counts as closed, so the dashboard's backdrop goes as yours starts to fade. The click arrives as a press on `document.body`, so a dialog that closes only from its own backdrop's `onClick` stays open.
+- **Place it on the visible part.** The bridge keeps `--flycom-viewport-top` and `--flycom-viewport-height` on `<html>` set to the part of your frame on screen. Centre on `calc(var(--flycom-viewport-top, 0px) + var(--flycom-viewport-height, 100dvh) / 2)`, not `50%`, which is the middle of your whole page.
+
+`@flycommerce/ui` dialogs, alert dialogs, sheets and drawers do both. Match their backdrop, `rgb(10 10 16 / 0.5)` with a 2px blur, which the dashboard uses around the frame. `bridge.on('MODAL_DISMISS', …)` tells you the merchant clicked the dashboard's backdrop.
+
 ## Storefront scripts
 
 A script your app adds to the storefront (declared under `storefront.scripts` in `app-config.json`) can read the store's context from `window.FlyCommerce`, and hear client-side navigation from the `flycommerce:page` event. To type both, opt in once:

@@ -8,6 +8,7 @@ import {
   ConfirmOptions,
   DashboardContext,
   FrameViewport,
+  ModalState,
   SessionTokenResponse,
   TitleActionEvent,
   TitleBar,
@@ -22,6 +23,8 @@ type EventPayloads = {
   TITLE_ACTION: TitleActionEvent;
   CONTEXT: DashboardContext;
   VIEWPORT: FrameViewport;
+  MODAL_DISMISS: Record<string, never>;
+  MODAL_SYNC: Record<string, never>;
 };
 
 type Listeners = { [E in AppBridgeEventName]: Set<(payload: EventPayloads[E]) => void> };
@@ -82,6 +85,30 @@ function popupsIn(node: Node): Element[] {
   return node.matches(POPUPS) ? [node] : Array.from(node.querySelectorAll(POPUPS));
 }
 
+// A modal dialog says so with aria-modal; one closing keeps data-state="closed" while it animates out.
+const OPEN_MODALS = '[aria-modal="true"]:not([data-state="closed"])';
+
+// Opacity is left out: a dialog fading in starts at 0, and no mutation follows to say it is shown.
+function shown(modal: Element): boolean {
+  if (typeof modal.checkVisibility === 'function') return modal.checkVisibility({ visibilityProperty: true });
+  return modal.getClientRects().length > 0 && getComputedStyle(modal).visibility === 'visible';
+}
+
+function modalOpen(): boolean {
+  return Array.from(document.querySelectorAll(OPEN_MODALS)).some(shown);
+}
+
+// The press a merchant makes outside a dialog, so the app's own rules decide whether it closes.
+function pressOutside(): void {
+  const options = { bubbles: true, cancelable: true, composed: true, button: 0 };
+  const pointer = typeof PointerEvent === 'function';
+  if (pointer) document.body.dispatchEvent(new PointerEvent('pointerdown', { ...options, pointerType: 'mouse', isPrimary: true }));
+  document.body.dispatchEvent(new MouseEvent('mousedown', options));
+  if (pointer) document.body.dispatchEvent(new PointerEvent('pointerup', { ...options, pointerType: 'mouse', isPrimary: true }));
+  document.body.dispatchEvent(new MouseEvent('mouseup', options));
+  document.body.dispatchEvent(new MouseEvent('click', options));
+}
+
 function httpOrigin(url: string): string {
   const { protocol, origin } = new URL(url);
   if (protocol !== 'https:' && protocol !== 'http:') {
@@ -107,8 +134,18 @@ export class AppBridge {
   private currentContext: DashboardContext | null = null;
   private currentViewport: FrameViewport | null = null;
   private stopResizing: (() => void) | null = null;
+  private stopWatchingModals: (() => void) | null = null;
+  private modalReported = false;
+  private measureAfterModal = false;
+  private measureAgain: (() => void) | null = null;
   private readonly pendingRequests = new Map<string, PendingRequest>();
-  private readonly listeners: Listeners = { TITLE_ACTION: new Set(), CONTEXT: new Set(), VIEWPORT: new Set() };
+  private readonly listeners: Listeners = {
+    TITLE_ACTION: new Set(),
+    CONTEXT: new Set(),
+    VIEWPORT: new Set(),
+    MODAL_DISMISS: new Set(),
+    MODAL_SYNC: new Set(),
+  };
 
   constructor(config: AppConfig) {
     this.appId = config.appId;
@@ -193,6 +230,31 @@ export class AppBridge {
     if (data.event === 'VIEWPORT') {
       const viewport = parseFrameViewport(data.payload);
       if (viewport) this.setViewport(viewport);
+      // The frame has given back the room a dialog took, so content that grew meanwhile is reported again.
+      if (this.measureAfterModal) {
+        this.measureAfterModal = false;
+        this.measureAgain?.();
+      }
+      return;
+    }
+
+    // The frame loaded something: a page with the bridge answers, so the dashboard keeps its backdrop.
+    if (data.event === 'MODAL_SYNC') {
+      this.notify('MODAL', { open: this.modalReported } satisfies ModalState);
+      this.emit('MODAL_SYNC', {});
+      return;
+    }
+
+    if (data.event === 'MODAL_DISMISS') {
+      if (modalOpen()) {
+        pressOutside();
+      } else {
+        // The dashboard thinks a dialog is open and none is: tell it again, so it is never left dimmed.
+        this.modalReported = false;
+        this.measureAfterModal = true;
+        this.notify('MODAL', { open: false } satisfies ModalState);
+      }
+      this.emit('MODAL_DISMISS', {});
       return;
     }
 
@@ -291,6 +353,7 @@ export class AppBridge {
     }
 
     this.stopResizing = this.observeHeight();
+    this.stopWatchingModals = this.observeModals();
 
     try {
       const context = parseDashboardContext(await acknowledged);
@@ -329,6 +392,10 @@ export class AppBridge {
     const schedule = () => {
       frame ||= requestAnimationFrame(report);
     };
+    this.measureAgain = () => {
+      reported = -1;
+      schedule();
+    };
 
     const sizes = new ResizeObserver(schedule);
     sizes.observe(root);
@@ -356,6 +423,45 @@ export class AppBridge {
       sizes.disconnect();
       popups.disconnect();
       cancelAnimationFrame(frame);
+    };
+  }
+
+  // The app's backdrop covers only the frame; the dashboard dims the rest while a modal dialog is open.
+  private observeModals(): () => void {
+    if (typeof MutationObserver === 'undefined') return () => {};
+
+    this.modalReported = false;
+
+    const check = () => {
+      if (modalOpen() === this.modalReported) return;
+      this.modalReported = !this.modalReported;
+      this.measureAfterModal = !this.modalReported;
+      this.notify('MODAL', { open: this.modalReported } satisfies ModalState);
+    };
+
+    const changes = new MutationObserver(check);
+    const watch = () =>
+      changes.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['aria-modal', 'data-state', 'hidden', 'class', 'style', 'open', 'aria-hidden'],
+      });
+
+    if (document.body) watch();
+    else document.addEventListener('DOMContentLoaded', watch, { once: true });
+    // A delayed visibility transition hides a dialog after its last mutation.
+    document.addEventListener('transitionend', check, true);
+    document.addEventListener('animationend', check, true);
+
+    check();
+
+    return () => {
+      changes.disconnect();
+      document.removeEventListener('transitionend', check, true);
+      document.removeEventListener('animationend', check, true);
+      if (this.modalReported) this.notify('MODAL', { open: false } satisfies ModalState);
+      this.modalReported = false;
     };
   }
 
@@ -474,7 +580,10 @@ export class AppBridge {
     }
 
     this.stopResizing?.();
+    this.measureAgain = null;
     this.stopResizing = null;
+    this.stopWatchingModals?.();
+    this.stopWatchingModals = null;
     this.pendingToken = null;
     this.cachedToken = null;
   }
