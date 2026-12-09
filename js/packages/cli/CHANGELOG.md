@@ -1,5 +1,13 @@
 # @flycommerce/cli
 
+## 0.3.0
+
+### Patch Changes
+
+- Updated dependencies [816ef90]
+  - @flycommerce/app-server@0.3.0
+  - @flycommerce/app-emulator@0.3.0
+
 ## 0.2.0
 
 ### Patch Changes
