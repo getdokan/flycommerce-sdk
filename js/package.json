@@ -24,9 +24,9 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.2",
-    "@changesets/cli": "^3.0.3",
-    "@types/node": "^22.20.2",
-    "prettier": "^3.6.2",
+    "@changesets/cli": "^3.1.0",
+    "@types/node": "^22.20.7",
+    "prettier": "^3.10.2",
     "publint": "^0.3.15",
     "typescript": "^5.9.3"
   }
